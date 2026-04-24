@@ -1,0 +1,244 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+  user-select: none;
+}
+
+body {
+  background: #000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  overflow: hidden;
+  font-family: 'Courier New', Courier, monospace;
+}
+
+#game-container {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  height: 100vh;
+  max-height: 860px;
+  display: flex;
+  flex-direction: column;
+  background: #000;
+}
+
+#hud {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 12px;
+  background: #0a0a0a;
+  border-bottom: 2px solid #3a2000;
+  flex-shrink: 0;
+  height: 44px;
+}
+
+.hud-label {
+  color: #c8882a;
+  font-size: 10px;
+  letter-spacing: 2px;
+  margin-right: 4px;
+}
+
+#health-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#hearts {
+  display: flex;
+  gap: 3px;
+}
+
+.heart {
+  width: 12px;
+  height: 12px;
+  background: #cc2222;
+  clip-path: polygon(50% 0%, 100% 30%, 100% 70%, 50% 100%, 0% 70%, 0% 30%);
+}
+
+.heart.empty {
+  background: #333;
+}
+
+#level-display, #timer-display {
+  color: #c8882a;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+#timer-display span {
+  color: #fff;
+}
+
+#level-display span {
+  color: #fff;
+}
+
+#game-canvas {
+  flex: 1;
+  width: 100%;
+  display: block;
+  background: #111;
+  image-rendering: pixelated;
+}
+
+#controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 16px 16px;
+  background: #0a0a0a;
+  border-top: 2px solid #3a2000;
+  flex-shrink: 0;
+  height: 130px;
+}
+
+#dpad {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#dpad-center {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dpad-btn {
+  width: 48px;
+  height: 48px;
+  background: rgba(200, 136, 42, 0.15);
+  border: 2px solid rgba(200, 136, 42, 0.5);
+  border-radius: 8px;
+  color: #c8882a;
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.1s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dpad-btn:active,
+.dpad-btn.pressed {
+  background: rgba(200, 136, 42, 0.4);
+  border-color: #c8882a;
+}
+
+#dpad-center .dpad-btn {
+  width: 48px;
+  height: 22px;
+  font-size: 12px;
+}
+
+#action-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.action-btn {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: rgba(200, 136, 42, 0.15);
+  border: 2px solid rgba(200, 136, 42, 0.5);
+  color: #c8882a;
+  font-size: 22px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.1s;
+}
+
+#btn-attack {
+  background: rgba(180, 30, 30, 0.2);
+  border-color: rgba(180, 30, 30, 0.6);
+  color: #cc4444;
+}
+
+#btn-attack:active, #btn-attack.pressed {
+  background: rgba(180, 30, 30, 0.5);
+  border-color: #cc4444;
+}
+
+#btn-jump:active, #btn-jump.pressed {
+  background: rgba(200, 136, 42, 0.4);
+  border-color: #c8882a;
+}
+
+#overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+
+#overlay.hidden {
+  display: none;
+}
+
+#overlay-content {
+  text-align: center;
+  padding: 32px 24px;
+  border: 2px solid #c8882a;
+  background: rgba(10,5,0,0.95);
+  max-width: 320px;
+  width: 90%;
+}
+
+#overlay-title {
+  color: #c8882a;
+  font-size: 28px;
+  letter-spacing: 4px;
+  margin-bottom: 16px;
+  text-shadow: 0 0 20px #c8882a88;
+}
+
+#overlay-msg {
+  color: #aaa;
+  font-size: 13px;
+  margin-bottom: 24px;
+  line-height: 1.6;
+}
+
+#overlay-btn {
+  background: #c8882a;
+  color: #000;
+  border: none;
+  padding: 12px 32px;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+#overlay-btn:hover {
+  background: #e0a040;
+}
+
+@media (max-height: 700px) {
+  #controls {
+    height: 110px;
+    padding: 6px 14px 10px;
+  }
+  .dpad-btn { width: 42px; height: 42px; }
+  #dpad-center .dpad-btn { height: 18px; }
+  .action-btn { width: 48px; height: 48px; font-size: 18px; }
+}

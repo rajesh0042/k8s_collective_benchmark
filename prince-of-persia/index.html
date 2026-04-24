@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Prince of Persia</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="game-container">
+    <div id="hud">
+      <div id="health-bar">
+        <span class="hud-label">LIFE</span>
+        <div id="hearts"></div>
+      </div>
+      <div id="level-display">LEVEL <span id="level-num">1</span></div>
+      <div id="timer-display">TIME <span id="timer-num">60:00</span></div>
+    </div>
+    <canvas id="game-canvas"></canvas>
+    <div id="controls">
+      <div id="dpad">
+        <button class="dpad-btn" id="btn-left" aria-label="Left">&#9664;</button>
+        <div id="dpad-center">
+          <button class="dpad-btn" id="btn-up" aria-label="Up/Jump">&#9650;</button>
+          <button class="dpad-btn" id="btn-down" aria-label="Down/Crouch">&#9660;</button>
+        </div>
+        <button class="dpad-btn" id="btn-right" aria-label="Right">&#9654;</button>
+      </div>
+      <div id="action-buttons">
+        <button class="action-btn" id="btn-attack" aria-label="Attack">&#9876;</button>
+        <button class="action-btn" id="btn-jump" aria-label="Jump">&#8679;</button>
+      </div>
+    </div>
+    <div id="overlay" class="hidden">
+      <div id="overlay-content">
+        <h1 id="overlay-title">PRINCE OF PERSIA</h1>
+        <p id="overlay-msg">Rescue the Princess before time runs out!</p>
+        <button id="overlay-btn">START GAME</button>
+      </div>
+    </div>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>
