@@ -1,0 +1,12 @@
+{
+  "name": "canyon-flyer",
+  "version": "1.0.0",
+  "description": "Tilt-controlled canyon flight game for iPhone browser",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=16"
+  }
+}

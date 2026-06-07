@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-fullscreen">
+<title>Canyon Flyer</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #000;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+  }
+  #ui {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 12px 16px;
+    pointer-events: none;
+    z-index: 10;
+    font-family: 'Courier New', monospace;
+    color: #00ffaa;
+    text-shadow: 0 0 8px #00ffaa;
+  }
+  #score-panel { font-size: 14px; line-height: 1.6; }
+  #speed-panel { font-size: 14px; line-height: 1.6; text-align: right; }
+  #overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.82);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    font-family: 'Courier New', monospace;
+    color: #fff;
+    text-align: center;
+    padding: 24px;
+  }
+  #overlay h1 {
+    font-size: clamp(28px, 8vw, 48px);
+    color: #00ffaa;
+    text-shadow: 0 0 20px #00ffaa;
+    letter-spacing: 4px;
+    margin-bottom: 8px;
+  }
+  #overlay .subtitle {
+    font-size: clamp(12px, 3.5vw, 16px);
+    color: #aaffdd;
+    margin-bottom: 32px;
+    line-height: 1.6;
+  }
+  #overlay .instructions {
+    font-size: clamp(11px, 3vw, 14px);
+    color: #88ccaa;
+    margin-bottom: 36px;
+    line-height: 1.8;
+    max-width: 340px;
+  }
+  #overlay .instructions span { color: #00ffaa; }
+  #start-btn {
+    background: linear-gradient(135deg, #00cc88, #0088ff);
+    color: #fff;
+    border: none;
+    padding: 16px 48px;
+    font-size: clamp(16px, 4vw, 20px);
+    font-family: 'Courier New', monospace;
+    letter-spacing: 3px;
+    border-radius: 4px;
+    cursor: pointer;
+    text-transform: uppercase;
+    box-shadow: 0 0 24px rgba(0,255,170,0.4);
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+  #start-btn:active { transform: scale(0.96); }
+  #overlay .tilt-note {
+    margin-top: 20px;
+    font-size: clamp(10px, 2.5vw, 12px);
+    color: #667;
+  }
+  #death-score {
+    font-size: clamp(18px, 5vw, 28px);
+    color: #ff4466;
+    margin-bottom: 8px;
+    text-shadow: 0 0 12px #ff4466;
+  }
+  #best-score {
+    font-size: clamp(12px, 3vw, 16px);
+    color: #ffaa00;
+    margin-bottom: 28px;
+  }
+  #calibrate-btn {
+    margin-top: 12px;
+    background: transparent;
+    color: #00ffaa;
+    border: 1px solid #00ffaa44;
+    padding: 10px 28px;
+    font-size: 12px;
+    font-family: 'Courier New', monospace;
+    letter-spacing: 2px;
+    border-radius: 4px;
+    cursor: pointer;
+    text-transform: uppercase;
+  }
+  #tilt-indicator {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 120px;
+    height: 8px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 4px;
+    overflow: visible;
+    pointer-events: none;
+    z-index: 10;
+  }
+  #tilt-bar {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    background: #00ffaa;
+    border-radius: 50%;
+    top: -3px;
+    left: 50%;
+    transform: translateX(-50%);
+    box-shadow: 0 0 8px #00ffaa;
+    transition: left 0.05s;
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div id="score-panel">
+    <div>DIST <span id="score">0</span>m</div>
+    <div>LIVES <span id="lives">❤❤❤</span></div>
+  </div>
+  <div id="speed-panel">
+    <div>SPD <span id="speed">0</span></div>
+    <div>LVL <span id="level">1</span></div>
+  </div>
+</div>
+<div id="tilt-indicator"><div id="tilt-bar"></div></div>
+<div id="overlay">
+  <h1>CANYON<br>FLYER</h1>
+  <div class="subtitle">Tilt to steer · Survive the canyon</div>
+  <div class="instructions">
+    <span>TILT LEFT/RIGHT</span> — bank your jet<br>
+    <span>TILT FORWARD/BACK</span> — dive/climb<br>
+    Avoid canyon walls & floor<br>
+    Speed increases over time
+  </div>
+  <button id="start-btn" onclick="startGame()">FLY</button>
+  <button id="calibrate-btn" onclick="calibrate()">CALIBRATE TILT</button>
+  <div class="tilt-note">*Enable motion permissions if prompted*</div>
+</div>
+
+<script>
+'use strict';
+
+// ─── Canvas setup ───────────────────────────────────────────────────────────
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ─── State ──────────────────────────────────────────────────────────────────
+const STATE = { MENU: 0, PLAYING: 1, DEAD: 2 };
+let state = STATE.MENU;
+
+let score = 0, bestScore = 0, lives = 3, level = 1;
+let frameCount = 0, gameSpeed = 1;
+let lastTime = 0;
+
+// Player
+const player = {
+  x: 0, y: 0,
+  vx: 0, vy: 0,
+  width: 32, height: 16,
+  invincible: 0,
+  trail: []
+};
+
+// ─── Tilt / Orientation ─────────────────────────────────────────────────────
+let tiltX = 0, tiltY = 0; // -1..1
+let calibGamma = 0, calibBeta = 0;
+let tiltSupported = false;
+let tiltDeadzone = 0.08;
+
+function calibrate() {
+  calibGamma = lastGamma;
+  calibBeta = lastBeta;
+}
+
+let lastGamma = 0, lastBeta = 0;
+
+function handleOrientation(e) {
+  tiltSupported = true;
+  lastGamma = e.gamma || 0;
+  lastBeta = e.beta || 0;
+  // gamma: left/right tilt, beta: forward/back tilt
+  let g = (lastGamma - calibGamma) / 45;
+  let b = (lastBeta - calibBeta) / 30;
+  // clamp
+  g = Math.max(-1, Math.min(1, g));
+  b = Math.max(-1, Math.min(1, b));
+  // deadzone
+  if (Math.abs(g) < tiltDeadzone) g = 0;
+  if (Math.abs(b) < tiltDeadzone) b = 0;
+  tiltX = g;
+  tiltY = b;
+}
+
+window.addEventListener('deviceorientation', handleOrientation);
+
+// iOS 13+ permission
+document.getElementById('start-btn').addEventListener('click', () => {
+  if (typeof DeviceOrientationEvent !== 'undefined' &&
+      typeof DeviceOrientationEvent.requestPermission === 'function') {
+    DeviceOrientationEvent.requestPermission()
+      .then(r => { if (r === 'granted') window.addEventListener('deviceorientation', handleOrientation); })
+      .catch(() => {});
+  }
+});
+
+// Keyboard fallback (desktop)
+const keys = {};
+window.addEventListener('keydown', e => keys[e.key] = true);
+window.addEventListener('keyup', e => keys[e.key] = false);
+
+function getInput() {
+  let ix = 0, iy = 0;
+  if (tiltSupported) {
+    ix = tiltX;
+    iy = tiltY;
+  }
+  // keyboard override
+  if (keys['ArrowLeft']  || keys['a']) ix = -1;
+  if (keys['ArrowRight'] || keys['d']) ix = 1;
+  if (keys['ArrowUp']    || keys['w']) iy = -1;
+  if (keys['ArrowDown']  || keys['s']) iy = 1;
+  return { ix, iy };
+}
+
+// ─── Canyon Generation ──────────────────────────────────────────────────────
+const SEG_DEPTH = 60;   // how many segments ahead we keep
+const SEG_LEN   = 80;   // z-depth per segment (world units)
+const FOV       = 500;
+
+// Each segment: { wallL, wallR, floorY, ceilY, hue }
+let segments = [];
+let segOffset = 0; // how many segments have been consumed
+
+let canyonSeed = 0;
+
+function rng(seed) {
+  // simple deterministic rng for canyon shape
+  let x = Math.sin(seed) * 43758.5453123;
+  return x - Math.floor(x);
+}
+
+function generateSegment(i) {
+  const t = i * 0.08 + canyonSeed;
+  // Slowly meandering center
+  const cx = Math.sin(t * 0.7) * 0.3 + Math.sin(t * 1.3) * 0.15;
+  // Width narrows as level increases
+  const minW = Math.max(0.2, 0.55 - level * 0.03);
+  const width = minW + Math.sin(t * 2.1 + 0.5) * 0.12;
+
+  // Height
+  const cy = Math.sin(t * 0.9) * 0.2 + Math.sin(t * 1.7) * 0.1;
+  const minH = Math.max(0.18, 0.5 - level * 0.025);
+  const height = minH + Math.sin(t * 1.5 + 1.0) * 0.1;
+
+  // Color shifts through hue
+  const hue = (i * 1.5 + canyonSeed * 30) % 360;
+
+  return {
+    wallL: cx - width * 0.5,
+    wallR: cx + width * 0.5,
+    floorY: cy + height * 0.5,
+    ceilY: cy - height * 0.5,
+    hue
+  };
+}
+
+function initSegments() {
+  segments = [];
+  segOffset = 0;
+  for (let i = 0; i < SEG_DEPTH; i++) {
+    segments.push(generateSegment(i));
+  }
+}
+
+function advanceSegments(n) {
+  for (let i = 0; i < n; i++) {
+    segments.shift();
+    segOffset++;
+    segments.push(generateSegment(segOffset + SEG_DEPTH));
+  }
+}
+
+// ─── Player z-position ──────────────────────────────────────────────────────
+let playerZ = 0; // world z (always advancing)
+
+function initPlayer() {
+  player.x = 0;
+  player.y = 0;
+  player.vx = 0;
+  player.vy = 0;
+  player.invincible = 120;
+  player.trail = [];
+  playerZ = 0;
+}
+
+// ─── 3D Projection ──────────────────────────────────────────────────────────
+// World coords: x,y in [-1,1] range; z = segment index from player
+// Screen: project with perspective
+
+function project(wx, wy, wz) {
+  const W = canvas.width, H = canvas.height;
+  const scale = FOV / (FOV + wz * SEG_LEN);
+  const sx = W * 0.5 + wx * W * 0.4 * scale;
+  const sy = H * 0.5 + wy * H * 0.4 * scale;
+  return { sx, sy, scale };
+}
+
+// ─── Rendering ──────────────────────────────────────────────────────────────
+
+function drawSky() {
+  const grad = ctx.createLinearGradient(0, 0, 0, canvas.height * 0.6);
+  grad.addColorStop(0, '#020815');
+  grad.addColorStop(1, '#0a1a2e');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+function drawCanyonWalls() {
+  const W = canvas.width, H = canvas.height;
+  const N = segments.length;
+
+  // Draw from far to near
+  for (let i = N - 1; i >= 0; i--) {
+    const seg  = segments[i];
+    const segN = segments[i + 1] || seg;
+    const wz   = i;
+    const wzN  = i + 1;
+
+    if (wz > SEG_DEPTH - 1) continue;
+
+    const p0L = project(seg.wallL,  seg.floorY,  wz);
+    const p0R = project(seg.wallR,  seg.floorY,  wz);
+    const p0T = project(seg.wallL,  seg.ceilY,   wz);
+    const p0TR= project(seg.wallR,  seg.ceilY,   wz);
+
+    const p1L = project(segN.wallL, segN.floorY, wzN);
+    const p1R = project(segN.wallR, segN.floorY, wzN);
+    const p1T = project(segN.wallL, segN.ceilY,  wzN);
+    const p1TR= project(segN.wallR, segN.ceilY,  wzN);
+
+    const fog = Math.min(1, wz / (SEG_DEPTH * 0.9));
+    const alpha = 1 - fog * 0.85;
+    const hue = seg.hue;
+    const lightness = 18 + (1 - fog) * 22;
+
+    // Left wall
+    ctx.beginPath();
+    ctx.moveTo(p0T.sx,  p0T.sy);
+    ctx.lineTo(p1T.sx,  p1T.sy);
+    ctx.lineTo(p1L.sx,  p1L.sy);
+    ctx.lineTo(p0L.sx,  p0L.sy);
+    ctx.closePath();
+    ctx.fillStyle = `hsla(${hue},55%,${lightness}%,${alpha})`;
+    ctx.fill();
+
+    // Right wall
+    ctx.beginPath();
+    ctx.moveTo(p0TR.sx, p0TR.sy);
+    ctx.lineTo(p1TR.sx, p1TR.sy);
+    ctx.lineTo(p1R.sx,  p1R.sy);
+    ctx.lineTo(p0R.sx,  p0R.sy);
+    ctx.closePath();
+    ctx.fillStyle = `hsla(${hue},55%,${lightness + 5}%,${alpha})`;
+    ctx.fill();
+
+    // Floor
+    ctx.beginPath();
+    ctx.moveTo(p0L.sx,  p0L.sy);
+    ctx.lineTo(p1L.sx,  p1L.sy);
+    ctx.lineTo(p1R.sx,  p1R.sy);
+    ctx.lineTo(p0R.sx,  p0R.sy);
+    ctx.closePath();
+    ctx.fillStyle = `hsla(${hue},40%,${lightness - 8}%,${alpha})`;
+    ctx.fill();
+
+    // Ceiling
+    ctx.beginPath();
+    ctx.moveTo(p0T.sx,  p0T.sy);
+    ctx.lineTo(p1T.sx,  p1T.sy);
+    ctx.lineTo(p1TR.sx, p1TR.sy);
+    ctx.lineTo(p0TR.sx, p0TR.sy);
+    ctx.closePath();
+    ctx.fillStyle = `hsla(${hue},30%,${lightness - 12}%,${alpha * 0.7})`;
+    ctx.fill();
+
+    // Edge lines for definition
+    ctx.strokeStyle = `hsla(${hue},80%,60%,${alpha * 0.3})`;
+    ctx.lineWidth = 0.5;
+    // tunnel outline
+    ctx.beginPath();
+    ctx.moveTo(p0T.sx,  p0T.sy);
+    ctx.lineTo(p0TR.sx, p0TR.sy);
+    ctx.lineTo(p0R.sx,  p0R.sy);
+    ctx.lineTo(p0L.sx,  p0L.sy);
+    ctx.lineTo(p0T.sx,  p0T.sy);
+    ctx.stroke();
+  }
+}
+
+function drawPlayer() {
+  const W = canvas.width, H = canvas.height;
+  const cx = W * 0.5 + player.x * W * 0.4;
+  const cy = H * 0.5 + player.y * H * 0.4;
+
+  // Trail
+  ctx.save();
+  for (let i = player.trail.length - 1; i >= 0; i--) {
+    const t = player.trail[i];
+    const alpha = (i / player.trail.length) * 0.5;
+    const r = 2 + (i / player.trail.length) * 4;
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(0,200,255,${alpha})`;
+    ctx.fill();
+  }
+  ctx.restore();
+
+  if (player.invincible > 0 && Math.floor(player.invincible / 6) % 2 === 0) return;
+
+  // Engine glow
+  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, 40);
+  glow.addColorStop(0, 'rgba(0,200,255,0.25)');
+  glow.addColorStop(1, 'rgba(0,200,255,0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 40, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Jet body (tiny plane silhouette)
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(player.vx * 0.6);
+
+  // fuselage
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 14, 5, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#aaddff';
+  ctx.fill();
+
+  // nose
+  ctx.beginPath();
+  ctx.moveTo(14, 0);
+  ctx.lineTo(22, 0);
+  ctx.lineTo(14, 3);
+  ctx.closePath();
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+
+  // wings
+  ctx.beginPath();
+  ctx.moveTo(-4, 0);
+  ctx.lineTo(-12, -14);
+  ctx.lineTo(-16, -14);
+  ctx.lineTo(-8, 0);
+  ctx.closePath();
+  ctx.fillStyle = '#0088cc';
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(-4, 0);
+  ctx.lineTo(-12, 14);
+  ctx.lineTo(-16, 14);
+  ctx.lineTo(-8, 0);
+  ctx.closePath();
+  ctx.fillStyle = '#0088cc';
+  ctx.fill();
+
+  // tail
+  ctx.beginPath();
+  ctx.moveTo(-12, 0);
+  ctx.lineTo(-18, -8);
+  ctx.lineTo(-14, 0);
+  ctx.closePath();
+  ctx.fillStyle = '#0066aa';
+  ctx.fill();
+
+  // engine flame
+  ctx.beginPath();
+  ctx.moveTo(-14, -2);
+  ctx.lineTo(-14 - 6 - Math.random() * 6, 0);
+  ctx.lineTo(-14, 2);
+  ctx.closePath();
+  ctx.fillStyle = `hsl(${30 + Math.random() * 30},100%,60%)`;
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawHUD() {
+  document.getElementById('score').textContent = Math.floor(score);
+  document.getElementById('speed').textContent = gameSpeed.toFixed(1) + 'x';
+  document.getElementById('level').textContent = level;
+  const livesStr = '❤'.repeat(Math.max(0, lives)) + '♡'.repeat(Math.max(0, 3 - lives));
+  document.getElementById('lives').textContent = livesStr;
+
+  // tilt bar
+  const bar = document.getElementById('tilt-bar');
+  const pct = 50 + tiltX * 50;
+  bar.style.left = Math.max(0, Math.min(100, pct)) + '%';
+}
+
+// ─── Collision ──────────────────────────────────────────────────────────────
+function checkCollision() {
+  if (player.invincible > 0) return false;
+  const seg = segments[0]; // the segment the player is in
+  const px = player.x, py = player.y;
+  const margin = 0.04;
+  return (
+    px - margin < seg.wallL ||
+    px + margin > seg.wallR ||
+    py - margin < seg.ceilY ||
+    py + margin > seg.floorY
+  );
+}
+
+// ─── Game logic ─────────────────────────────────────────────────────────────
+function startGame() {
+  canyonSeed = Math.random() * 1000;
+  initSegments();
+  initPlayer();
+  score = 0;
+  lives = 3;
+  level = 1;
+  gameSpeed = 1;
+  frameCount = 0;
+  state = STATE.PLAYING;
+  document.getElementById('overlay').style.display = 'none';
+  document.getElementById('tilt-indicator').style.display = 'block';
+  requestAnimationFrame(loop);
+}
+
+function hitWall() {
+  lives--;
+  player.invincible = 150;
+  if (lives <= 0) {
+    gameOver();
+  }
+}
+
+function gameOver() {
+  state = STATE.DEAD;
+  if (score > bestScore) bestScore = score;
+  showDeathScreen();
+}
+
+function showDeathScreen() {
+  const ov = document.getElementById('overlay');
+  ov.innerHTML = `
+    <h1>CRASHED</h1>
+    <div class="death-score" style="font-size:clamp(18px,5vw,28px);color:#ff4466;margin-bottom:8px;text-shadow:0 0 12px #ff4466;">
+      ${Math.floor(score)}m
+    </div>
+    <div class="best-score" style="font-size:clamp(12px,3vw,16px);color:#ffaa00;margin-bottom:28px;">
+      BEST: ${Math.floor(bestScore)}m
+    </div>
+    <button id="start-btn" class="start-btn" style="background:linear-gradient(135deg,#cc0044,#ff4400);color:#fff;border:none;padding:16px 48px;font-size:clamp(16px,4vw,20px);font-family:'Courier New',monospace;letter-spacing:3px;border-radius:4px;cursor:pointer;text-transform:uppercase;box-shadow:0 0 24px rgba(255,68,0,0.4);"
+      onclick="startGame()">RETRY</button>
+    <button id="calibrate-btn" style="margin-top:12px;background:transparent;color:#00ffaa;border:1px solid #00ffaa44;padding:10px 28px;font-size:12px;font-family:'Courier New',monospace;letter-spacing:2px;border-radius:4px;cursor:pointer;text-transform:uppercase;"
+      onclick="calibrate()">CALIBRATE TILT</button>
+  `;
+  ov.style.display = 'flex';
+}
+
+// ─── Main loop ──────────────────────────────────────────────────────────────
+function update(dt) {
+  if (state !== STATE.PLAYING) return;
+
+  frameCount++;
+
+  // Ramp speed and level
+  gameSpeed = 1 + Math.floor(score / 300) * 0.15;
+  level = 1 + Math.floor(score / 500);
+
+  const { ix, iy } = getInput();
+
+  // Physics
+  const accel = 0.006;
+  const drag  = 0.88;
+  const maxV  = 0.025;
+
+  player.vx += ix * accel;
+  player.vy += iy * accel;
+  player.vx *= drag;
+  player.vy *= drag;
+  player.vx = Math.max(-maxV, Math.min(maxV, player.vx));
+  player.vy = Math.max(-maxV, Math.min(maxV, player.vy));
+
+  player.x += player.vx;
+  player.y += player.vy;
+
+  // Trail
+  const screenX = canvas.width  * 0.5 + player.x * canvas.width  * 0.4;
+  const screenY = canvas.height * 0.5 + player.y * canvas.height * 0.4;
+  player.trail.push({ x: screenX, y: screenY });
+  if (player.trail.length > 18) player.trail.shift();
+
+  if (player.invincible > 0) player.invincible--;
+
+  // Advance canyon
+  const zStep = gameSpeed * 0.35 * (dt / 16.67);
+  playerZ += zStep;
+  const segsPassed = Math.floor(playerZ / 1);
+  if (segsPassed > 0) {
+    advanceSegments(segsPassed);
+    playerZ -= segsPassed;
+    score += segsPassed * gameSpeed;
+  }
+
+  // Collision
+  if (checkCollision()) {
+    hitWall();
+    // Bounce back
+    player.vx *= -0.5;
+    player.vy *= -0.5;
+    player.x = Math.max(segments[0].wallL + 0.05, Math.min(segments[0].wallR - 0.05, player.x));
+    player.y = Math.max(segments[0].ceilY + 0.05, Math.min(segments[0].floorY - 0.05, player.y));
+  }
+}
+
+function render() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawSky();
+  if (state === STATE.PLAYING || state === STATE.DEAD) {
+    drawCanyonWalls();
+    if (state === STATE.PLAYING) {
+      drawPlayer();
+    }
+  }
+  drawHUD();
+}
+
+function loop(timestamp) {
+  if (state === STATE.DEAD) return;
+  const dt = Math.min(50, timestamp - (lastTime || timestamp));
+  lastTime = timestamp;
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+// Initial render so canvas isn't black on menu
+(function menuRender() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawSky();
+  // Draw a static canyon preview
+  initSegments();
+  drawCanyonWalls();
+  // subtle animation
+  if (state === STATE.MENU) requestAnimationFrame(menuRender);
+})();
+</script>
+</body>
+</html>
